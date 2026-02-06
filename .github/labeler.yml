@@ -1,0 +1,37 @@
+# Auto-labeler configuration for PR based on changed files
+
+'area: frontend':
+  - 'src/components/**/*'
+  - 'src/app/**/page.tsx'
+  - 'src/app/**/layout.tsx'
+  - '**/*.css'
+
+'area: backend':
+  - 'src/app/api/**/*'
+  - 'prisma/**/*'
+  - 'src/lib/**/*'
+
+'area: auth':
+  - 'src/lib/auth.ts'
+  - 'src/app/api/auth/**/*'
+  - 'middleware.ts'
+
+'area: database':
+  - 'prisma/**/*'
+
+'area: config':
+  - '*.config.*'
+  - 'package.json'
+  - 'tsconfig.json'
+  - '.env*'
+
+'area: ci/cd':
+  - '.github/**/*'
+
+'area: docs':
+  - '**/*.md'
+  - 'docs/**/*'
+
+'type: dependencies':
+  - 'package.json'
+  - 'package-lock.json'

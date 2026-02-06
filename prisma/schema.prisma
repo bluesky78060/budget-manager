@@ -1,0 +1,230 @@
+// Prisma Schema for Budget Management System
+// https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Users & Permissions
+// ============================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String?
+  image         String?
+  role          Role      @default(MEMBER)
+  teamId        String?
+  team          Team?     @relation(fields: [teamId], references: [id])
+
+  expenses      Expense[]
+  approvals     Approval[]
+  auditLogs     AuditLog[]
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  ACCOUNTANT
+  LEADER
+  MEMBER
+  VIEWER
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  members   User[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("teams")
+}
+
+// ============================================
+// Budget Management
+// ============================================
+
+model BudgetCategory {
+  id        String           @id @default(cuid())
+  name      String
+  code      String           @unique
+  parentId  String?
+  parent    BudgetCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children  BudgetCategory[] @relation("CategoryHierarchy")
+
+  budgets   Budget[]
+  expenses  Expense[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("budget_categories")
+}
+
+model Budget {
+  id          String         @id @default(cuid())
+  year        Int
+  quarter     Int?
+  categoryId  String
+  category    BudgetCategory @relation(fields: [categoryId], references: [id])
+  amount      Decimal        @db.Decimal(15, 2)
+  status      BudgetStatus   @default(DRAFT)
+  note        String?
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([year, quarter, categoryId])
+  @@map("budgets")
+}
+
+enum BudgetStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// ============================================
+// Expense Management
+// ============================================
+
+model Expense {
+  id          String         @id @default(cuid())
+  title       String
+  description String?
+  amount      Decimal        @db.Decimal(15, 2)
+  categoryId  String
+  category    BudgetCategory @relation(fields: [categoryId], references: [id])
+  requesterId String
+  requester   User           @relation(fields: [requesterId], references: [id])
+  status      ExpenseStatus  @default(PENDING)
+  isUrgent    Boolean        @default(false)
+
+  attachments Attachment[]
+  approvals   Approval[]
+  transaction Transaction?
+
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@map("expenses")
+}
+
+enum ExpenseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+model Approval {
+  id         String         @id @default(cuid())
+  expenseId  String
+  expense    Expense        @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  approverId String
+  approver   User           @relation(fields: [approverId], references: [id])
+  status     ApprovalAction
+  comment    String?
+  step       Int
+
+  createdAt  DateTime       @default(now())
+
+  @@map("approvals")
+}
+
+enum ApprovalAction {
+  APPROVED
+  REJECTED
+}
+
+// ============================================
+// Attachments
+// ============================================
+
+model Attachment {
+  id            String       @id @default(cuid())
+  filename      String
+  originalName  String
+  url           String
+  mimeType      String
+  size          Int
+
+  expenseId     String?
+  expense       Expense?     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  transactionId String?
+  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime     @default(now())
+
+  @@map("attachments")
+}
+
+// ============================================
+// Transactions
+// ============================================
+
+model Transaction {
+  id            String          @id @default(cuid())
+  date          DateTime
+  type          TransactionType
+  amount        Decimal         @db.Decimal(15, 2)
+  description   String
+  paymentMethod PaymentMethod
+  balance       Decimal         @db.Decimal(15, 2)
+
+  expenseId     String?         @unique
+  expense       Expense?        @relation(fields: [expenseId], references: [id])
+
+  attachments   Attachment[]
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([date])
+  @@map("transactions")
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+}
+
+// ============================================
+// Audit Logs
+// ============================================
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  tableName String
+  recordId  String
+  oldData   Json?
+  newData   Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([tableName, recordId])
+  @@index([userId])
+  @@map("audit_logs")
+}
